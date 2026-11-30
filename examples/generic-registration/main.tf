@@ -198,6 +198,8 @@ resource "crowdstrike_cloud_google_registration_settings" "main" {
     } : null
 
     infra = module.agentless_scanning[0].agentless_infra
+
+    dspm_service_permissions = module.agentless_scanning[0].dspm_service_permissions
   } : null
 
   depends_on = [
