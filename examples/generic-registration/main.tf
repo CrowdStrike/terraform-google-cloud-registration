@@ -28,9 +28,6 @@ provider "crowdstrike" {
 
 locals {
   effective_wif_project_id = var.wif_project_id != null ? var.wif_project_id : var.infra_project_id
-  # The submodules put these into resource names, which fails on null; the root module does the same.
-  effective_prefix = var.resource_prefix != null ? var.resource_prefix : ""
-  effective_suffix = var.resource_suffix != null ? var.resource_suffix : ""
   network_configuration_type = (
     var.agentless_scanning_settings.custom_vpc_configuration != null ? "custom" :
     var.agentless_scanning_settings.deploy_cloud_nat ? "managed" : "managed_no_nat"
@@ -56,8 +53,8 @@ resource "crowdstrike_cloud_google_registration" "main" {
   wif_project_number = data.google_project.wif_project.number
   deployment_method  = var.deployment_method
 
-  resource_name_prefix = local.effective_prefix != "" ? local.effective_prefix : null
-  resource_name_suffix = local.effective_suffix != "" ? local.effective_suffix : null
+  resource_name_prefix = var.resource_prefix != "" ? var.resource_prefix : null
+  resource_name_suffix = var.resource_suffix != "" ? var.resource_suffix : null
 
   labels = var.labels
 
@@ -92,8 +89,8 @@ module "workload-identity" {
   role_arn                                     = var.role_arn
   service_account_unique_id                    = var.service_account_unique_id
   agentless_scanning_service_account_unique_id = var.agentless_scanning_service_account_unique_id
-  resource_prefix                              = local.effective_prefix
-  resource_suffix                              = local.effective_suffix
+  resource_prefix                              = var.resource_prefix
+  resource_suffix                              = var.resource_suffix
 }
 
 module "asset-inventory" {
@@ -121,8 +118,8 @@ module "log-ingestion" {
   project_ids       = var.project_ids
   infra_project_id  = var.infra_project_id
   wif_project_id    = local.effective_wif_project_id
-  resource_prefix   = local.effective_prefix
-  resource_suffix   = local.effective_suffix
+  resource_prefix   = var.resource_prefix
+  resource_suffix   = var.resource_suffix
   labels            = var.labels
 
   # Exclusion filters - combine log ingestion settings with project patterns
@@ -148,8 +145,8 @@ module "agentless_scanning" {
   folder_org_id     = var.agentless_scanning_settings.org_id
   folder_ids        = var.folder_ids
   labels            = var.labels
-  resource_prefix   = local.effective_prefix
-  resource_suffix   = local.effective_suffix
+  resource_prefix   = var.resource_prefix
+  resource_suffix   = var.resource_suffix
 
   wif_project_number                           = data.google_project.wif_project.number
   wif_pool_id                                  = module.workload-identity.wif_pool_id
