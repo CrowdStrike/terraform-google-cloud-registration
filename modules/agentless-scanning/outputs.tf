@@ -26,6 +26,16 @@ output "deployment_version" {
   value       = local.deployment_version
 }
 
+output "dspm_service_permissions" {
+  description = "DSPM services whose permissions this module grants. Null when DSPM is disabled."
+  value = var.enable_dspm ? {
+    gcs      = local.create_gcs_permissions
+    bigquery = local.create_bigquery_permissions
+    cloudsql = local.create_cloudsql_permissions
+    disk     = local.create_dspm_disk_permissions
+  } : null
+}
+
 output "agentless_infra" {
   description = "Per-project infrastructure map for agentless scanning provider settings"
   value = {
