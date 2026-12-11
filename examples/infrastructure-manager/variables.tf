@@ -336,3 +336,14 @@ variable "falcon_cloud" {
     error_message = "Falcon cloud must be null (for commercial) or one of: us-gov-1, us-gov-2."
   }
 }
+
+variable "falcon_host_override" {
+  type        = string
+  description = "Host name of the CrowdStrike API, with no scheme or path. Set it only when falcon_cloud cannot select your cloud. When it is set, the provider ignores falcon_cloud."
+  default     = null
+
+  validation {
+    condition     = var.falcon_host_override == null ? true : can(regex("^[a-z0-9.-]+$", var.falcon_host_override))
+    error_message = "falcon_host_override must be a host name such as api.example.com, with no scheme or path."
+  }
+}
