@@ -261,6 +261,90 @@ resource "google_folder_iam_member" "folder_scanner_bigtable_permissions" {
 }
 
 # =============================================================================
+# DSPM: Org mode - org-level Bigtable app profile role + WIF binding
+# =============================================================================
+
+resource "random_id" "target_bigtable_app_profile_role_org_suffix" {
+  count       = local.create_bigtable_permissions && local.is_org_registration ? 1 : 0
+  byte_length = 4
+}
+
+resource "google_organization_iam_custom_role" "target_bigtable_app_profile_role" {
+  count = local.create_bigtable_permissions && local.is_org_registration ? 1 : 0
+
+  org_id      = var.organization_id
+  role_id     = "${local.bigtable_app_profile_role.id_prefix}_${local.role_suffix}_${random_id.target_bigtable_app_profile_role_org_suffix[0].hex}"
+  title       = local.bigtable_app_profile_role.title
+  description = local.bigtable_app_profile_role.description
+
+  permissions = local.bigtable_app_profile_role.permissions
+}
+
+resource "google_organization_iam_member" "target_bigtable_app_profile_permissions" {
+  count = local.create_bigtable_permissions && local.is_org_registration ? 1 : 0
+
+  org_id = var.organization_id
+  role   = google_organization_iam_custom_role.target_bigtable_app_profile_role[0].id
+  member = local.agentless_wif_principal
+}
+
+# =============================================================================
+# DSPM: Multi-project (standalone cross) mode - per-target-project Bigtable app profile role + WIF binding
+# =============================================================================
+
+resource "random_id" "target_bigtable_app_profile_role_suffix" {
+  for_each    = local.create_bigtable_permissions ? toset(local.cross_target_ids) : toset([])
+  byte_length = 4
+}
+
+resource "google_project_iam_custom_role" "target_bigtable_app_profile_role" {
+  for_each = local.create_bigtable_permissions ? toset(local.cross_target_ids) : toset([])
+
+  project     = each.value
+  role_id     = "${local.bigtable_app_profile_role.id_prefix}_${local.role_suffix}_${random_id.target_bigtable_app_profile_role_suffix[each.value].hex}"
+  title       = local.bigtable_app_profile_role.title
+  description = local.bigtable_app_profile_role.description
+
+  permissions = local.bigtable_app_profile_role.permissions
+}
+
+resource "google_project_iam_member" "target_bigtable_app_profile_permissions" {
+  for_each = local.create_bigtable_permissions ? toset(local.cross_target_ids) : toset([])
+
+  project = each.value
+  role    = google_project_iam_custom_role.target_bigtable_app_profile_role[each.value].id
+  member  = local.agentless_wif_principal
+}
+
+# =============================================================================
+# DSPM: Folder + cross + org-level Bigtable app profile role - org role bound at folder level
+# =============================================================================
+
+resource "random_id" "folder_bigtable_app_profile_org_role_suffix" {
+  count       = local.create_bigtable_permissions && local.is_folder_registration ? 1 : 0
+  byte_length = 4
+}
+
+resource "google_organization_iam_custom_role" "folder_bigtable_app_profile_role" {
+  count = local.create_bigtable_permissions && local.is_folder_registration ? 1 : 0
+
+  org_id      = var.folder_org_id
+  role_id     = "${local.bigtable_app_profile_role.id_prefix}_${local.role_suffix}_${random_id.folder_bigtable_app_profile_org_role_suffix[0].hex}"
+  title       = local.bigtable_app_profile_role.title
+  description = local.bigtable_app_profile_role.description
+
+  permissions = local.bigtable_app_profile_role.permissions
+}
+
+resource "google_folder_iam_member" "folder_bigtable_app_profile_permissions" {
+  for_each = local.create_bigtable_permissions && local.is_folder_registration ? toset(var.folder_ids) : toset([])
+
+  folder = "folders/${each.value}"
+  role   = google_organization_iam_custom_role.folder_bigtable_app_profile_role[0].id
+  member = local.agentless_wif_principal
+}
+
+# =============================================================================
 # DSPM: Org mode - org-level Cloud SQL target and clone roles + bindings
 # =============================================================================
 

@@ -130,6 +130,19 @@ locals {
     ]
   }
 
+  # Backend Bigtable app profile role — the backend creates a cs-scanning-* app profile per scan and deletes it on release.
+  # roles/bigtable.viewer, granted at the same scope, carries appProfiles.get/list and clusters.list.
+  # No IAM condition: a project-level testIamPermissions call would report conditional permissions as missing.
+  bigtable_app_profile_role = {
+    id_prefix   = "DSPMBTAppProfile"
+    title       = "DSPM Bigtable App Profile"
+    description = "Create and delete Bigtable app profiles for DSPM scanning"
+    permissions = [
+      "bigtable.appProfiles.create",
+      "bigtable.appProfiles.delete",
+    ]
+  }
+
   # Cloud SQL target role — reads and clones the scanned instances and reads their backups.
   cloudsql_target_role = {
     id_prefix   = "DSPMCloudSQLTarget"
