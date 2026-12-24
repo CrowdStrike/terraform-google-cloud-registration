@@ -132,7 +132,7 @@ locals {
 
   # Backend Bigtable app profile role — the backend creates a cs-scanning-* app profile per scan and deletes it on release.
   # roles/bigtable.viewer, granted at the same scope, carries appProfiles.get/list and clusters.list.
-  # No IAM condition: a project-level testIamPermissions call would report conditional permissions as missing.
+  # The condition limits create/delete to our cs-scanning- profiles; do not check these 2 permissions with testIamPermissions, it does not report conditional permissions.
   bigtable_app_profile_role = {
     id_prefix   = "DSPMBTAppProfile"
     title       = "DSPM Bigtable App Profile"
@@ -141,6 +141,12 @@ locals {
       "bigtable.appProfiles.create",
       "bigtable.appProfiles.delete",
     ]
+  }
+
+  bigtable_app_profile_condition = {
+    title       = "restrict-to-crowdstrike-bigtable-app-profiles"
+    description = "Restrict Bigtable app profile create and delete to cs-scanning-* profiles"
+    expression  = "resource.type == \"bigtableadmin.googleapis.com/AppProfile\" && resource.name.extract(\"/appProfiles/${local.effective_prefix}cs-scanning-{id}\") != \"\""
   }
 
   # Cloud SQL target role — reads and clones the scanned instances and reads their backups.

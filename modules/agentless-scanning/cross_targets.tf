@@ -286,6 +286,12 @@ resource "google_organization_iam_member" "target_bigtable_app_profile_permissio
   org_id = var.organization_id
   role   = google_organization_iam_custom_role.target_bigtable_app_profile_role[0].id
   member = local.agentless_wif_principal
+
+  condition {
+    title       = local.bigtable_app_profile_condition.title
+    description = local.bigtable_app_profile_condition.description
+    expression  = local.bigtable_app_profile_condition.expression
+  }
 }
 
 # =============================================================================
@@ -314,6 +320,12 @@ resource "google_project_iam_member" "target_bigtable_app_profile_permissions" {
   project = each.value
   role    = google_project_iam_custom_role.target_bigtable_app_profile_role[each.value].id
   member  = local.agentless_wif_principal
+
+  condition {
+    title       = local.bigtable_app_profile_condition.title
+    description = local.bigtable_app_profile_condition.description
+    expression  = local.bigtable_app_profile_condition.expression
+  }
 }
 
 # =============================================================================
@@ -342,6 +354,12 @@ resource "google_folder_iam_member" "folder_bigtable_app_profile_permissions" {
   folder = "folders/${each.value}"
   role   = google_organization_iam_custom_role.folder_bigtable_app_profile_role[0].id
   member = local.agentless_wif_principal
+
+  condition {
+    title       = local.bigtable_app_profile_condition.title
+    description = local.bigtable_app_profile_condition.description
+    expression  = local.bigtable_app_profile_condition.expression
+  }
 }
 
 # =============================================================================

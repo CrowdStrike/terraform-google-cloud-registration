@@ -158,6 +158,12 @@ resource "google_project_iam_member" "bigtable_app_profile_permissions" {
   project = each.value
   role    = google_project_iam_custom_role.bigtable_app_profile_role[each.value].id
   member  = local.agentless_wif_principal
+
+  condition {
+    title       = local.bigtable_app_profile_condition.title
+    description = local.bigtable_app_profile_condition.description
+    expression  = local.bigtable_app_profile_condition.expression
+  }
 }
 
 # =============================================================================
