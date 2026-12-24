@@ -13,7 +13,7 @@
 # Project registrations support both cross and per-project modes.
 #
 # Creates: Scanner SA, VPC, Subnet, optional NAT, Cloud SQL service connection policy, GCS IAM, custom roles
-# Does NOT create: Scanner VMs, Cloud SQL instances, BigQuery, Firestore
+# Does NOT create: Scanner VMs, Cloud SQL instances, BigQuery, Bigtable, Firestore
 # =============================================================================
 
 # =============================================================================
@@ -21,7 +21,7 @@
 # =============================================================================
 
 locals {
-  deployment_version = "1.3.1"
+  deployment_version = "1.4.0"
 
   # Guard for resources that reject uppercase
   effective_prefix = lower(var.resource_prefix)
@@ -68,6 +68,7 @@ locals {
   create_bigquery_permissions  = var.enable_dspm && var.dspm_bigquery_access
   create_dspm_disk_permissions = var.enable_dspm && var.dspm_disk_access
   create_cloudsql_permissions  = var.enable_dspm && var.dspm_cloudsql_access
+  create_bigtable_permissions  = var.enable_dspm && var.dspm_bigtable_access
 
   # Shared permission sets — single source of truth for permissions used by both DSPM and vulnerability roles.
   scanner_disk_permissions = [
@@ -111,6 +112,41 @@ locals {
       "bigquery.tables.getData",
       "bigquery.jobs.create",
     ]
+  }
+
+  # Scanner Bigtable read role — reused across host project and cross-target roles at project/folder/org scope.
+  # The scanner reads table rows directly through the Data API; it never changes data or schema.
+  scanner_bigtable_role = {
+    id_prefix   = "DSPMScannerBTRead"
+    title       = "DSPM Scanner Bigtable Read"
+    description = "Minimal permissions for reading Bigtable instance tables and rows"
+    permissions = [
+      "bigtable.instances.get",
+      "bigtable.instances.ping",
+      "bigtable.tables.list",
+      "bigtable.tables.get",
+      "bigtable.tables.readRows",
+      "bigtable.tables.sampleRowKeys",
+    ]
+  }
+
+  # Backend Bigtable app profile role — the backend creates a cs-scanning-* app profile per scan and deletes it on release.
+  # roles/bigtable.viewer, granted at the same scope, carries appProfiles.get/list and clusters.list.
+  # The condition limits create/delete to our cs-scanning- profiles; do not check these 2 permissions with testIamPermissions, it does not report conditional permissions.
+  bigtable_app_profile_role = {
+    id_prefix   = "DSPMBTAppProfile"
+    title       = "DSPM Bigtable App Profile"
+    description = "Create and delete Bigtable app profiles for DSPM scanning"
+    permissions = [
+      "bigtable.appProfiles.create",
+      "bigtable.appProfiles.delete",
+    ]
+  }
+
+  bigtable_app_profile_condition = {
+    title       = "restrict-to-crowdstrike-bigtable-app-profiles"
+    description = "Restrict Bigtable app profile create and delete to cs-scanning-* profiles"
+    expression  = "resource.type == \"bigtableadmin.googleapis.com/AppProfile\" && resource.name.extract(\"/appProfiles/${local.effective_prefix}cs-scanning-{id}\") != \"\""
   }
 
   # Cloud SQL target role — reads and clones the scanned instances and reads their backups.
@@ -222,6 +258,8 @@ locals {
     "cloudasset.googleapis.com",
     "sqladmin.googleapis.com",
     "networkconnectivity.googleapis.com",
+    "bigtableadmin.googleapis.com",
+    "bigtable.googleapis.com",
   ])
 
   project_api_pairs = { for pair in setproduct(local.host_project_ids, local.api_list) :
@@ -248,11 +286,13 @@ locals {
   ]
 
   # Each of these is the backend half of a per-service grant: insightsCollectorService carries
-  # storage.buckets.get, metadataViewer the dataset and table location reads.
+  # storage.buckets.get, metadataViewer the dataset and table location reads, bigtable.viewer the
+  # instance, cluster and app profile reads (no data access).
   viewer_roles = toset(concat(
     local.viewer_roles_base,
     local.create_gcs_permissions ? ["roles/storage.insightsCollectorService"] : [],
     local.create_bigquery_permissions ? ["roles/bigquery.metadataViewer"] : [],
+    local.create_bigtable_permissions ? ["roles/bigtable.viewer"] : [],
   ))
 
   # Viewer roles only supported at project level (GCP limitation)

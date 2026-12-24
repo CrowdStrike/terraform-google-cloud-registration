@@ -210,6 +210,12 @@ variable "dspm_cloudsql_access" {
   default     = true
 }
 
+variable "dspm_bigtable_access" {
+  type        = bool
+  description = "Apply permissions for DSPM Bigtable instance scanning"
+  default     = true
+}
+
 variable "dspm_disk_access" {
   type        = bool
   description = "Apply permissions for DSPM VM scanning"

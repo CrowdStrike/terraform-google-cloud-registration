@@ -99,6 +99,74 @@ resource "google_project_iam_member" "scanner_bigquery_permissions" {
 }
 
 # =============================================================================
+# DSPM Scanning - Scanner SA Bigtable Role (per host project)
+# =============================================================================
+
+# Protects scanner_bigtable_role against 44-day soft-delete collision
+resource "random_id" "bigtable_role_suffix" {
+  for_each    = local.create_bigtable_permissions && local.is_project_registration ? toset(local.host_project_ids) : toset([])
+  byte_length = 4
+}
+
+resource "google_project_iam_custom_role" "scanner_bigtable_role" {
+  for_each = local.create_bigtable_permissions && local.is_project_registration ? toset(local.host_project_ids) : toset([])
+
+  project     = each.value
+  role_id     = "${local.scanner_bigtable_role.id_prefix}_${local.role_suffix}_${random_id.bigtable_role_suffix[each.value].hex}"
+  title       = local.scanner_bigtable_role.title
+  description = local.scanner_bigtable_role.description
+
+  permissions = local.scanner_bigtable_role.permissions
+
+  depends_on = [google_project_service.required_apis]
+}
+
+resource "google_project_iam_member" "scanner_bigtable_permissions" {
+  for_each = local.create_bigtable_permissions && local.is_project_registration ? toset(local.host_project_ids) : toset([])
+
+  project = each.value
+  role    = google_project_iam_custom_role.scanner_bigtable_role[each.value].id
+  member  = "serviceAccount:${google_service_account.scanner_sa[each.value].email}"
+}
+
+# =============================================================================
+# WIF Principal - DSPM Bigtable App Profile Role (project registrations)
+# =============================================================================
+# In project registration mode, the host project is also a scan target.
+
+resource "random_id" "bigtable_app_profile_role_suffix" {
+  for_each    = local.create_bigtable_permissions && local.is_project_registration ? toset(local.host_project_ids) : toset([])
+  byte_length = 4
+}
+
+resource "google_project_iam_custom_role" "bigtable_app_profile_role" {
+  for_each = local.create_bigtable_permissions && local.is_project_registration ? toset(local.host_project_ids) : toset([])
+
+  project     = each.value
+  role_id     = "${local.bigtable_app_profile_role.id_prefix}_${local.role_suffix}_${random_id.bigtable_app_profile_role_suffix[each.value].hex}"
+  title       = local.bigtable_app_profile_role.title
+  description = local.bigtable_app_profile_role.description
+
+  permissions = local.bigtable_app_profile_role.permissions
+
+  depends_on = [google_project_service.required_apis]
+}
+
+resource "google_project_iam_member" "bigtable_app_profile_permissions" {
+  for_each = local.create_bigtable_permissions && local.is_project_registration ? toset(local.host_project_ids) : toset([])
+
+  project = each.value
+  role    = google_project_iam_custom_role.bigtable_app_profile_role[each.value].id
+  member  = local.agentless_wif_principal
+
+  condition {
+    title       = local.bigtable_app_profile_condition.title
+    description = local.bigtable_app_profile_condition.description
+    expression  = local.bigtable_app_profile_condition.expression
+  }
+}
+
+# =============================================================================
 # DSPM Scanning - Scanner SA Disk Role (per host project)
 # =============================================================================
 
